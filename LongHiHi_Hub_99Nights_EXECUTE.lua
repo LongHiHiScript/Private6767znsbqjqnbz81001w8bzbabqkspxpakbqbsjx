@@ -1440,8 +1440,7 @@ end)
 
 local WindUI
 do
-    local __wu_src = (function()
-        return loadstring([========================================[
+    local chunk, loadErr = loadstring([========================================[
 local a a={cache={}, load=function(b)if not a.cache[b]then a.cache[b]={c=a[b]()}end return a.cache[b].c end}
 a.IS=function()
 local Players = game:GetService("Players")
@@ -22307,28 +22306,34 @@ return h
 end
 return aa
 
-]========================================]])
-    end)()
-    if type(__wu_src) ~= 'function' then
-        warn('[LongHiHi] WindUI loadstring failed')
+]========================================])
+    if type(chunk) ~= 'function' then
+        warn('[LongHiHi] WindUI compile failed: ' .. tostring(loadErr))
         pcall(function()
-            game:GetService('StarterGui'):SetCore('SendNotification',{Title='LongHiHi',Text='WindUI loadstring failed',Duration=10})
+            game:GetService('StarterGui'):SetCore('SendNotification', {
+                Title = 'LongHiHi', Text = 'WindUI compile failed', Duration = 10
+            })
         end)
-        return
+    else
+        local ok, res = pcall(chunk)
+        if ok then
+            WindUI = res
+        else
+            warn('[LongHiHi] WindUI runtime failed: ' .. tostring(res))
+            pcall(function()
+                game:GetService('StarterGui'):SetCore('SendNotification', {
+                    Title = 'LongHiHi', Text = tostring(res):sub(1, 120), Duration = 10
+                })
+            end)
+        end
     end
-    local ok, res = pcall(__wu_src)
-    if not ok then
-        warn('[LongHiHi] WindUI error: '..tostring(res))
-        pcall(function()
-            game:GetService('StarterGui'):SetCore('SendNotification',{Title='LongHiHi',Text=tostring(res):sub(1,120),Duration=10})
-        end)
-        return
-    end
-    WindUI = res
 end
-if not WindUI then return end
+if not WindUI then
+    warn('[LongHiHi] WindUI missing, abort')
+    return
+end
 
-allowedToLoad = false
+allowedToLoad = true
 scriptCanceled = false
 
 local function showStartupPopup()
@@ -22366,6 +22371,8 @@ local function showStartupPopup()
     })
 end
 
+allowedToLoad = true
+
 task.spawn(function()
     loadingActive = false
     local fade = ts:Create(bg, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
@@ -22380,22 +22387,10 @@ task.spawn(function()
     KixLoadingScreen:Destroy()
 end)
 
-task.spawn(showStartupPopup)
-
--- Auto-continue: do not hang forever if popup fails / user ignores
-local __waitT0 = os.clock()
-repeat
-    task.wait(0.1)
-    if os.clock() - __waitT0 > 2.5 then
-        allowedToLoad = true
-        break
-    end
-until allowedToLoad or scriptCanceled
-if scriptCanceled then return end
-if not WindUI then
-    warn('[LongHiHi] WindUI missing after popup')
-    return
-end
+allowedToLoad = true
+task.spawn(function()
+    pcall(showStartupPopup)
+end)
 
 if not game:IsLoaded() then
     WindUI:Notify({Title = "Loading", Content = "Waiting for game to load...", Duration = 3})
